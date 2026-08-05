@@ -1,17 +1,15 @@
 package com.example.coursems.controller;
 
+import com.example.coursems.dto.request.RefreshTokenRequest;
+import com.example.coursems.dto.request.UserLogin;
 import com.example.coursems.dto.request.UserRegisterRequest;
-import com.example.coursems.dto.response.ApiResponse;
-import com.example.coursems.dto.response.UserRegisterResponse;
+import com.example.coursems.dto.response.*;
 import com.example.coursems.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -28,5 +26,56 @@ public class AuthController {
                 "Đăng ký tài khoản thành công",
                 userRegisterResponse);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<ApiResponse<JWTResponse>> login(
+            @Valid @RequestBody UserLogin request) {
+        JWTResponse jwtResponse = userService.loginUser(request);
+        ApiResponse<JWTResponse> response = ApiResponse.success(
+                "Đăng nhập thành công",
+                jwtResponse);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PostMapping("/verify")
+    public ResponseEntity<ApiResponse<TokenVerifyResponse>> verifyToken(
+            @RequestHeader("Authorization") String authHeader) {
+        // Lấy token từ header (bỏ "Bearer " prefix)
+        String token = authHeader.substring(7);
+        
+        TokenVerifyResponse verifyResponse = userService.verifyToken(token);
+        ApiResponse<TokenVerifyResponse> response = ApiResponse.success(
+                "Token hợp lệ",
+                verifyResponse);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<RefreshTokenResponse>> refreshToken(
+            @Valid @RequestBody RefreshTokenRequest request) {
+        String newAccessToken = userService.refreshToken(request.getRefreshToken());
+        
+        RefreshTokenResponse refreshTokenResponse = RefreshTokenResponse.builder()
+                .token(newAccessToken)
+                .type("Bearer")
+                .build();
+        
+        ApiResponse<RefreshTokenResponse> response = ApiResponse.success(
+                "Làm mới token thành công",
+                refreshTokenResponse);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<UserResponse>> getCurrentUser(
+            @RequestHeader("Authorization") String authHeader) {
+        // Lấy token từ header (bỏ "Bearer " prefix)
+        String token = authHeader.substring(7);
+        UserResponse userProfile = userService.getCurrentUser(token);
+        ApiResponse<UserResponse> response = ApiResponse.success(
+                "Lấy thông tin người dùng thành công",
+                userProfile);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+
     }
 }

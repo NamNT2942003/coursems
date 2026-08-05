@@ -1,9 +1,29 @@
 package com.example.coursems.service;
 
-import com.example.coursems.dto.request.UserRegisterRequest;
-import com.example.coursems.dto.response.UserRegisterResponse;
+import com.example.coursems.dto.request.*;
+import com.example.coursems.dto.response.*;
 
 public interface UserService {
-    public UserRegisterResponse registerUser(UserRegisterRequest request);
+    UserRegisterResponse registerUser(UserRegisterRequest request);
+
+    JWTResponse loginUser(UserLogin request);
+
+    TokenVerifyResponse verifyToken(String token);
+
+    String refreshToken(String refreshToken);
+
+    UserResponse getCurrentUser(String token);
+
+    PageResponse<UserResponse> getAllUsers(String role, Boolean isActive, int page, int size);
+
+    UserResponse getUserById(Long userId);
+
+    UserResponse createUser(UserCreateRequest request);
+
+    UserResponse updateUser(Long userId, UpdateUserRoleRequest request);
+
+    UserResponse updateUserStatus(Long userId, UpdateUserStatusRequest isActive);
+
+    void deleteUser(Long userId);
 
 }
