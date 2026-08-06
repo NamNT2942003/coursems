@@ -22,7 +22,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -261,7 +263,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserResponse updateUser(Long userId, UpdateUserRoleRequest request) {
+    public UserResponse updateUserRole(Long userId, UpdateUserRoleRequest request) {
         // tìm xem người dùng có tồn tại không
         // nếu không tồn tại thì throw ResourceNotFoundException
         User targetUser = userRepository.findById(userId)
@@ -275,6 +277,40 @@ public class UserServiceImpl implements UserService {
 
         return UserMapper.toUserProfileResponse(updatedUser);
 
+    }
+
+    @Override
+    public UserResponse UpdateUser(Long userId, UpdateUserRequest request) {
+        // 1. Tìm user cần update
+        User targetUser = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng với ID: " + userId + " không tồn tại"));
+
+        // 2. Lấy thông tin người dùng đang đăng nhập
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (!(authentication.getPrincipal() instanceof UserDetails)) {
+            throw new AccessDeniedException("Không được phép cập nhật thông tin người dùng");
+        }
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+
+        // 3. Kiểm tra quyền: OWNER hoặc ADMIN
+        boolean isOwner = userDetails.getUsername().equals(targetUser.getUsername());
+        boolean isAdmin = userDetails.getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_ADMIN"));
+
+        if (!isOwner && !isAdmin) {
+            throw new AccessDeniedException("Không được phép cập nhật thông tin người dùng khác");
+        }
+        // 4. Kiểm tra email trùng lặp (nếu email thay đổi)
+        if (!targetUser.getEmail().equals(request.getEmail())
+                && userRepository.existsByEmail(request.getEmail())) {
+            throw new DuplicateResourceException("Email đã được sử dụng: " + request.getEmail());
+        }
+
+        // 5. Cập nhật thông tin
+        targetUser.setFullName(request.getFullName());
+        targetUser.setEmail(request.getEmail());
+        User updatedUser = userRepository.save(targetUser);
+        return UserMapper.toUserProfileResponse(updatedUser);
     }
 
     @Override

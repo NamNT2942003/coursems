@@ -1,5 +1,6 @@
 package com.example.coursems.controller;
 
+import com.example.coursems.dto.request.UpdateUserRequest;
 import com.example.coursems.dto.request.UpdateUserRoleRequest;
 import com.example.coursems.dto.request.UpdateUserStatusRequest;
 import com.example.coursems.dto.request.UserCreateRequest;
@@ -78,7 +79,7 @@ public class UserController {
         if (userId == null || userId <= 0) {
             throw new ValidationException("userId", "ID người dùng phải là số dương");
         }
-        UserResponse updatedUser = userService.updateUser(userId, request);
+        UserResponse updatedUser = userService.updateUserRole(userId, request);
         ApiResponse<UserResponse> response = ApiResponse.success(
                 "Cập nhật vai trò người dùng thành công",
                 updatedUser);
@@ -109,6 +110,20 @@ public class UserController {
         ApiResponse<Void> response = ApiResponse.success(
                 "Xóa người dùng " + userId + " thành công",
                 null);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+    @PreAuthorize("isAuthenticated()")
+    @PutMapping("/{userId}")
+    public ResponseEntity<ApiResponse<UserResponse>> updateUser(
+            @PathVariable Long userId,
+            @Valid @RequestBody UpdateUserRequest request) {
+        if (userId == null || userId <= 0) {
+            throw new ValidationException("userId", "ID người dùng phải là số dương");
+        }
+        UserResponse updatedUser = userService.UpdateUser(userId, request);
+        ApiResponse<UserResponse> response = ApiResponse.success(
+                "Cập nhật thông tin người dùng thành công",
+                updatedUser);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
     }

@@ -20,7 +20,9 @@ public interface UserService {
 
     UserResponse createUser(UserCreateRequest request);
 
-    UserResponse updateUser(Long userId, UpdateUserRoleRequest request);
+    UserResponse updateUserRole(Long userId, UpdateUserRoleRequest request);
+
+    UserResponse UpdateUser(Long userId, UpdateUserRequest request);
 
     UserResponse updateUserStatus(Long userId, UpdateUserStatusRequest isActive);
 

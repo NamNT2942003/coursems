@@ -3,8 +3,11 @@ package com.example.coursems.service;
 import com.example.coursems.dto.request.CourseStatusUpdateRequest;
 import com.example.coursems.dto.request.CourseCreateRequest;
 import com.example.coursems.dto.request.CourseUpdateRequest;
+import com.example.coursems.dto.request.LessonCreateRequest;
 import com.example.coursems.dto.response.CourseDetailResponse;
 import com.example.coursems.dto.response.CourseResponse;
+import com.example.coursems.dto.response.LessonDetailResponse;
+import com.example.coursems.dto.response.LessonResponse;
 import com.example.coursems.entities.Course;
 import com.example.coursems.entities.CourseStatus;
 
@@ -17,5 +20,8 @@ public interface CourseService {
     CourseResponse updateCourse(Long courseId, CourseUpdateRequest request);
     CourseResponse updateCourseStatus(Long courseId, CourseStatusUpdateRequest request);
     void deleteCourse(Long courseId);
+    List<LessonResponse> getLessonsByCourseId(Long courseId);
+
+    LessonDetailResponse addLessonToCourse(Long courseId, LessonCreateRequest request);
 }
 

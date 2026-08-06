@@ -3,9 +3,8 @@ package com.example.coursems.controller;
 import com.example.coursems.dto.request.CourseCreateRequest;
 import com.example.coursems.dto.request.CourseStatusUpdateRequest;
 import com.example.coursems.dto.request.CourseUpdateRequest;
-import com.example.coursems.dto.response.ApiResponse;
-import com.example.coursems.dto.response.CourseDetailResponse;
-import com.example.coursems.dto.response.CourseResponse;
+import com.example.coursems.dto.request.LessonCreateRequest;
+import com.example.coursems.dto.response.*;
 import com.example.coursems.entities.CourseStatus;
 import com.example.coursems.exception.ValidationException;
 import com.example.coursems.service.CourseService;
@@ -52,10 +51,11 @@ public class CourseController {
                 courseDetail);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
+
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<ApiResponse<CourseResponse>> createCourse(
-          @Valid @RequestBody CourseCreateRequest request
+            @Valid @RequestBody CourseCreateRequest request
     ) {
         CourseResponse course = courseService.createCourse(request);
         ApiResponse<CourseResponse> response = ApiResponse.success(
@@ -63,6 +63,7 @@ public class CourseController {
                 course);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
+
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("{courseId}")
     public ResponseEntity<ApiResponse<CourseResponse>> updateCourse(
@@ -107,5 +108,33 @@ public class CourseController {
         courseService.deleteCourse(courseId);
         ApiResponse<Void> response = ApiResponse.success("Xóa khóa học thành công", null);
         return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("{courseId}/lessons")
+    public ResponseEntity<ApiResponse<List<LessonResponse>>> getLessonsByCourseId(
+            @PathVariable Long courseId
+    ) {
+        if (courseId == null || courseId <= 0) {
+            throw new ValidationException("courseId", "ID khóa học phải là số dương");
+        }
+        List<LessonResponse> lessons = courseService.getLessonsByCourseId(courseId);
+        ApiResponse<List<LessonResponse>> response = ApiResponse.success("Lấy bài học thành công", lessons);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @PostMapping("{courseId}/lessons")
+    public ResponseEntity<ApiResponse<LessonDetailResponse>> addLessonToCourse(
+            @PathVariable Long courseId,
+            @Valid @RequestBody LessonCreateRequest request
+    ) {
+        if (courseId == null || courseId <= 0) {
+            throw new ValidationException("courseId", "ID khóa học phải là số dương");
+        }
+        LessonDetailResponse lesson = courseService.addLessonToCourse(courseId, request);
+        ApiResponse<LessonDetailResponse> response = ApiResponse.success("Thêm bài học thành công", lesson);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }
