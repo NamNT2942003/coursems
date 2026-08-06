@@ -100,6 +100,7 @@ public class UserController {
                 updatedUser);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
+
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{userId}")
     public ResponseEntity<ApiResponse<Void>> deleteUser(@PathVariable Long userId) {
@@ -112,6 +113,7 @@ public class UserController {
                 null);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
+
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/{userId}")
     public ResponseEntity<ApiResponse<UserResponse>> updateUser(
@@ -126,5 +128,4 @@ public class UserController {
                 updatedUser);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
-    }
-
+}

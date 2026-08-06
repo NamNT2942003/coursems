@@ -137,4 +137,31 @@ public class CourseController {
         ApiResponse<LessonDetailResponse> response = ApiResponse.success("Thêm bài học thành công", lesson);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping(params = "search")
+    public ResponseEntity<ApiResponse<List<CourseResponse>>> searchCourses(
+            @RequestParam("search") String search
+    ) {
+        List<CourseResponse> courses = courseService.searchCourses(search);
+        ApiResponse<List<CourseResponse>> response = ApiResponse.success(
+                "Tìm kiếm khóa học thành công",
+                courses);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping(params = "teacher_id")
+    public ResponseEntity<ApiResponse<List<CourseResponse>>> getCoursesByTeacherId(
+            @RequestParam("teacher_id") Long teacherId
+    ) {
+        if (teacherId == null || teacherId <= 0) {
+            throw new ValidationException("teacher_id", "ID giảng viên phải là số dương");
+        }
+        List<CourseResponse> courses = courseService.getCoursesByTeacherId(teacherId);
+        ApiResponse<List<CourseResponse>> response = ApiResponse.success(
+                "Lấy khóa học theo giảng viên thành công",
+                courses);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
 }

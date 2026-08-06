@@ -23,5 +23,8 @@ public interface CourseService {
     List<LessonResponse> getLessonsByCourseId(Long courseId);
 
     LessonDetailResponse addLessonToCourse(Long courseId, LessonCreateRequest request);
+
+    List<CourseResponse> searchCourses(String keyword);
+    List<CourseResponse> getCoursesByTeacherId(Long teacherId);
 }
 

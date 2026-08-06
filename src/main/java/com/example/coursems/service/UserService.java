@@ -28,4 +28,7 @@ public interface UserService {
 
     void deleteUser(Long userId);
 
+    void changePassword(Long userId, ChangePasswordRequest request);
+
+    void logoutUser(String accessToken);
 }

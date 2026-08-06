@@ -10,5 +10,8 @@ import java.util.List;
 @Repository
 public interface CourseRepository extends JpaRepository<Course, Long> {
     boolean existsByTeacher_UserId(Long userId);
+
     List<Course> findByStatus(CourseStatus status);
+    List<Course> findByTitleContainingIgnoreCaseOrDescriptionContainingIgnoreCase(String title, String description);
+    List<Course> findByTeacher_UserId(Long teacherId);
 }

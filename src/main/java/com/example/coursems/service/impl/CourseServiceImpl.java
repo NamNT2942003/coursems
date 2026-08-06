@@ -214,4 +214,31 @@ public class CourseServiceImpl implements CourseService {
 
         return LessonMapper.mapToDetailResponse(savedLesson);
     }
+
+    @Override
+    public List<CourseResponse> searchCourses(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            throw new ValidationException("search", "Từ khóa tìm kiếm không được để trống");
+        }
+        String searchTerm = keyword.trim();
+        List<Course> courses = courseRepository.findByTitleContainingIgnoreCaseOrDescriptionContainingIgnoreCase(searchTerm, searchTerm);
+        return courses.stream()
+                .map(CourseMapper::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<CourseResponse> getCoursesByTeacherId(Long teacherId) {
+        User teacher = userRepository.findById(teacherId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + teacherId));
+
+        if (teacher.getRole() != Role.TEACHER) {
+            throw new BusinessException("teacherId", "Người dùng được chỉ định không phải là Giáo viên (TEACHER)");
+        }
+
+        List<Course> courses = courseRepository.findByTeacher_UserId(teacherId);
+        return courses.stream()
+                .map(CourseMapper::mapToResponse)
+                .collect(Collectors.toList());
+    }
 }

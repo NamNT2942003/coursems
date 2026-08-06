@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -77,5 +79,17 @@ public class AuthController {
                 userProfile);
         return ResponseEntity.status(HttpStatus.OK).body(response);
 
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @RequestHeader("Authorization") String authHeader) {
+        String accessToken = authHeader.substring(7);
+        userService.logoutUser(accessToken);
+        ApiResponse<Void> response = ApiResponse.success(
+                "Đăng xuất thành công",
+                null);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 }

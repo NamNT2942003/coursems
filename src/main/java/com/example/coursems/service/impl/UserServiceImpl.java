@@ -10,6 +10,7 @@ import com.example.coursems.exception.*;
 import com.example.coursems.mapper.UserMapper;
 import com.example.coursems.repository.*;
 import com.example.coursems.security.jwt.JWTProvider;
+import com.example.coursems.security.jwt.TokenBlacklistService;
 import com.example.coursems.service.UserService;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +56,8 @@ public class UserServiceImpl implements UserService {
     private ReviewRepository reviewRepository;
     @Autowired
     private LessonProgressRepository lessonProgressRepository;
+    @Autowired
+    private TokenBlacklistService tokenBlacklistService;
 
     @Value("${jwt-refresh-expire}")
     private Long refreshExpire;
@@ -374,6 +377,55 @@ public class UserServiceImpl implements UserService {
         refreshTokenRepository.deleteByUsername(targetUser.getUsername());
         // 6. Cuối cùng, khi không còn khóa ngoại nào trỏ tới, ta mới xóa User
         userRepository.delete(targetUser);
+    }
+
+    @Override
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User targetUser = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng với ID: " + userId + " không tồn tại"));
+
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (!(authentication.getPrincipal() instanceof UserDetails)) {
+            throw new AccessDeniedException("Không được phép thực hiện hành động này");
+        }
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+
+        boolean isOwner = userDetails.getUsername().equals(targetUser.getUsername());
+        boolean isAdmin = userDetails.getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_ADMIN"));
+
+        if (!isOwner && !isAdmin) {
+            throw new AccessDeniedException("Không được phép đổi mật khẩu của người dùng khác");
+        }
+
+        if (targetUser.getRole() == Role.ADMIN && !isOwner) {
+            throw new AccessDeniedException("Không được phép đổi mật khẩu của tài khoản ADMIN khác");
+        }
+
+        if (isOwner) {
+            if (request.getOldPassword() == null || request.getOldPassword().isBlank()) {
+                throw new ValidationException("oldPassword", "Vui lòng nhập mật khẩu cũ");
+            }
+            if (!passwordEncoder.matches(request.getOldPassword(), targetUser.getPasswordHash())) {
+                throw new ValidationException("oldPassword", "Mật khẩu cũ không chính xác");
+            }
+        }
+
+        if (passwordEncoder.matches(request.getNewPassword(), targetUser.getPasswordHash())) {
+            throw new ValidationException("newPassword", "Mật khẩu mới không được trùng với mật khẩu cũ");
+        }
+
+        targetUser.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(targetUser);
+    }
+
+    @Override
+    @Transactional
+    public void logoutUser(String accessToken) {
+        tokenBlacklistService.blacklistToken(accessToken);
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        refreshTokenRepository.deleteByUsername(username);
+        log.info("Người dùng {} đã đăng xuất thành công.", username);
     }
 
 
