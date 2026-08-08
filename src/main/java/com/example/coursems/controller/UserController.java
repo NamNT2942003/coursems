@@ -47,6 +47,30 @@ public class UserController {
                 users);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping(params = {"status"})
+    public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getAllUsersByStatus(
+            @RequestParam Boolean status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        // Validate page
+        if (page < 0) {
+            throw new ValidationException("page", "Số trang phải lớn hơn hoặc bằng 0");
+        }
+        // Validate size
+        if (size < 1) {
+            throw new ValidationException("size", "Kích thước trang phải lớn hơn hoặc bằng 1");
+        }
+        if (size > 100) {
+            throw new ValidationException("size", "Kích thước trang không được vượt quá 100");
+        }
+        PageResponse<UserResponse> users = userService.getAllUsersByStatus(status, page, size);
+        ApiResponse<PageResponse<UserResponse>> response = ApiResponse.success(
+                "Lấy danh sách người dùng theo trạng thái thành công",
+                users);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
 
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/{userId}")

@@ -16,6 +16,8 @@ public interface UserService {
 
     PageResponse<UserResponse> getAllUsers(String role, Boolean isActive, int page, int size);
 
+    PageResponse<UserResponse> getAllUsersByStatus(Boolean isActive, int page, int size);
+
     UserResponse getUserById(Long userId);
 
     UserResponse createUser(UserCreateRequest request);

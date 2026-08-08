@@ -26,6 +26,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     );
 
 
+    @Query("SELECT u FROM User u WHERE (:isActive IS NULL OR u.isActive = :isActive)")
+    Page<User> findUsersWithStatus(
+            @Param("isActive") Boolean isActive,
+            Pageable pageable
+    );
+
+
 
 
 }

@@ -4,6 +4,7 @@ import com.example.coursems.dto.request.CourseCreateRequest;
 import com.example.coursems.dto.request.CourseStatusUpdateRequest;
 import com.example.coursems.dto.request.CourseUpdateRequest;
 import com.example.coursems.dto.request.LessonCreateRequest;
+import com.example.coursems.dto.request.ReviewCreateRequest;
 import com.example.coursems.dto.response.*;
 import com.example.coursems.entities.CourseStatus;
 import com.example.coursems.exception.ValidationException;
@@ -163,5 +164,43 @@ public class CourseController {
                 "Lấy khóa học theo giảng viên thành công",
                 courses);
         return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping(params = "status")
+    public ResponseEntity<ApiResponse<List<CourseResponse>>> getCoursesByStatus(
+            @RequestParam("status") CourseStatus status
+    ) {
+        List<CourseResponse> courses = courseService.getCoursesByStatus(status);
+        ApiResponse<List<CourseResponse>> response = ApiResponse.success(
+                "Lấy khóa học theo trạng thái thành công",
+                courses);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("{courseId}/reviews")
+    public ResponseEntity<ApiResponse<List<ReviewsResponse>>> getReviewsByCourseId(
+            @PathVariable Long courseId
+    ) {
+        if (courseId == null || courseId <= 0) {
+            throw new ValidationException("courseId", "ID khóa học phải là số dương");
+        }
+        List<ReviewsResponse> reviews = courseService.getReviewsByCourseId(courseId);
+        ApiResponse<List<ReviewsResponse>> response = ApiResponse.success("Lấy danh sách đánh giá thành công", reviews);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PreAuthorize("hasRole('STUDENT')")
+    @PostMapping("{courseId}/reviews")
+    public ResponseEntity<ApiResponse<ReviewsResponse>> createReview(
+            @PathVariable Long courseId,
+            @Valid @RequestBody ReviewCreateRequest request
+    ) {
+        if (courseId == null || courseId <= 0) {
+            throw new ValidationException("courseId", "ID khóa học phải là số dương");
+        }
+        ReviewsResponse reviewResponse = courseService.createReview(courseId, request);
+        ApiResponse<ReviewsResponse> response = ApiResponse.success("Gửi đánh giá/bình luận thành công", reviewResponse);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

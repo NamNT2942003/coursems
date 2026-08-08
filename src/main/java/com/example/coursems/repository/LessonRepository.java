@@ -14,5 +14,5 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     boolean existsByCourse_CourseIdAndOrderIndex(Long courseId, @NotNull(message = "Thứ tự bài học không được để trống") @Min(value = 1, message = "Thứ tự bài học (orderIndex) phải từ 1 trở lên") Integer orderIndex);
 
     long countByCourse_CourseIdAndIsPublishedTrue(Long courseId);
+    long countByCourse_CourseId(Long courseId);
 }
-

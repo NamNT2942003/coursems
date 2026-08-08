@@ -3,18 +3,18 @@ package com.example.coursems.service.impl;
 import com.example.coursems.dto.request.LessonStatusUpdateRequest;
 import com.example.coursems.dto.request.LessonUpdateRequest;
 import com.example.coursems.dto.response.LessonDetailResponse;
-import com.example.coursems.entities.Course;
-import com.example.coursems.entities.CourseStatus;
-import com.example.coursems.entities.Lesson;
-import com.example.coursems.entities.User;
+import com.example.coursems.dto.response.LessonPreviewResponse;
+import com.example.coursems.entities.*;
 import com.example.coursems.exception.BusinessException;
 import com.example.coursems.exception.ResourceNotFoundException;
 import com.example.coursems.mapper.LessonMapper;
 import com.example.coursems.repository.CourseRepository;
+import com.example.coursems.repository.EnrollmentRepository;
 import com.example.coursems.repository.LessonRepository;
 import com.example.coursems.repository.UserRepository;
 import com.example.coursems.service.LessonService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +26,8 @@ public class LessonServiceImpl implements LessonService {
     CourseRepository courseRepository;
     @Autowired
     UserRepository userRepository;
+    @Autowired
+    EnrollmentRepository enrollmentRepository;
 
     @Override
     public LessonDetailResponse getLessonDetail(Long lessonId) {
@@ -144,5 +146,42 @@ public class LessonServiceImpl implements LessonService {
         lessonRepository.delete(lesson);
     }
 
+    @Override
+    public LessonPreviewResponse getLessonContentPreview(Long lessonId) {
+        // 1. Kiểm tra bài học tồn tại
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài học với ID: " + lessonId));
 
+        Course course = lesson.getCourse();
+
+        // 2. Lấy thông tin người dùng hiện tại
+        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
+
+        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        boolean isTeacherOwner = currentUser.getRole() == Role.TEACHER
+                && course.getTeacher() != null
+                && course.getTeacher().getUserId().equals(currentUser.getUserId());
+
+        // 3. Nếu là STUDENT, kiểm tra đã đăng ký khóa học chưa
+        if (!isAdmin && !isTeacherOwner) {
+            boolean isEnrolled = enrollmentRepository.existsByStudent_UserIdAndCourse_CourseId(
+                    currentUser.getUserId(), course.getCourseId());
+            if (!isEnrolled) {
+                throw new AccessDeniedException("Bạn chưa đăng ký khóa học này nên không thể xem trước bài học");
+            }
+        }
+
+        // 4. Nếu bài học chưa được xuất bản, chỉ ADMIN hoặc TEACHER phụ trách mới xem được
+        if (!lesson.getIsPublished()) {
+            if (!isAdmin && !isTeacherOwner) {
+                throw new BusinessException("Bài học chưa được xuất bản");
+            }
+        }
+
+        // 5. Trả về nội dung xem trước
+        return LessonMapper.mapToPreviewResponse(lesson);
+    }
 }
+

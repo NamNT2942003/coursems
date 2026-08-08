@@ -47,16 +47,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         String paramName = ex.getName();
-        String requiredType = ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown";
+        Class<?> requiredType = ex.getRequiredType();
         String providedValue = ex.getValue() != null ? ex.getValue().toString() : "null";
-        
+
+        String errorMessage;
+        if (requiredType != null && requiredType.isEnum()) {
+            String validValues = Arrays.stream(requiredType.getEnumConstants())
+                    .map(Object::toString)
+                    .collect(Collectors.joining(", "));
+            errorMessage = String.format("Giá trị '%s' không hợp lệ cho tham số '%s'. Chỉ chấp nhận các giá trị: %s",
+                    providedValue, paramName, validValues);
+        } else {
+            String typeName = requiredType != null ? requiredType.getSimpleName() : "unknown";
+            errorMessage = String.format("Giá trị '%s' không hợp lệ. Tham số '%s' phải là kiểu %s",
+                    providedValue, paramName, typeName);
+        }
+
         List<FieldError> errors = new ArrayList<>();
-        errors.add(new FieldError(
-            paramName, 
-            String.format("Giá trị '%s' không hợp lệ. Tham số '%s' phải là kiểu %s", 
-                providedValue, paramName, requiredType)
-        ));
-        
+        errors.add(new FieldError(paramName, errorMessage));
+
         ErrorResponse response = ErrorResponse.of("Dữ liệu không hợp lệ", errors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
@@ -156,7 +165,11 @@ public class GlobalExceptionHandler {
     }
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
-        ErrorResponse response = ErrorResponse.of("Truy cập bị từ chối: Bạn không có quyền thực hiện thao tác này");
+
+        String message = (ex.getMessage() != null && !ex.getMessage().isBlank() && !"Access is denied".equalsIgnoreCase(ex.getMessage()))
+                ? ex.getMessage()
+                : "Truy cập bị từ chối: Bạn không có quyền thực hiện thao tác này";
+        ErrorResponse response = ErrorResponse.of(message);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
     }
     @ExceptionHandler(BusinessException.class)

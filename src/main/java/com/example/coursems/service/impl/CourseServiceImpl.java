@@ -4,22 +4,28 @@ import com.example.coursems.dto.request.CourseCreateRequest;
 import com.example.coursems.dto.request.CourseStatusUpdateRequest;
 import com.example.coursems.dto.request.CourseUpdateRequest;
 import com.example.coursems.dto.request.LessonCreateRequest;
+import com.example.coursems.dto.request.ReviewCreateRequest;
 import com.example.coursems.dto.response.CourseDetailResponse;
 import com.example.coursems.dto.response.CourseResponse;
 import com.example.coursems.dto.response.LessonDetailResponse;
 import com.example.coursems.dto.response.LessonResponse;
+import com.example.coursems.dto.response.ReviewsResponse;
 import com.example.coursems.entities.*;
 import com.example.coursems.exception.BusinessException;
 import com.example.coursems.exception.ResourceNotFoundException;
 import com.example.coursems.exception.ValidationException;
 import com.example.coursems.mapper.CourseMapper;
 import com.example.coursems.mapper.LessonMapper;
+import com.example.coursems.mapper.ReviewMapper;
 import com.example.coursems.repository.*;
 import com.example.coursems.service.CourseService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.util.Arrays;
 import java.util.List;
@@ -145,6 +151,12 @@ public class CourseServiceImpl implements CourseService {
                             .collect(Collectors.joining(", ")));
         }
 
+        // Chặn chuyển trạng thái khỏi PUBLISHED nếu khóa học đang có học viên ENROLLED
+        if (statusEnum != CourseStatus.PUBLISHED && 
+            enrollmentRepository.existsByCourse_CourseIdAndStatus(courseId, EnrollmentStatus.ENROLLED)) {
+            throw new BusinessException("Không thể chuyển trạng thái khóa học sang " + statusEnum + " khi đang có học viên theo học.");
+        }
+
         course.setStatus(statusEnum);
         Course updatedCourse = courseRepository.save(course);
         return CourseMapper.mapToResponse(updatedCourse);
@@ -240,5 +252,72 @@ public class CourseServiceImpl implements CourseService {
         return courses.stream()
                 .map(CourseMapper::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<CourseResponse> getCoursesByStatus(CourseStatus status) {
+
+        if (status == null) {
+            throw new ValidationException("status", "Trạng thái khóa học không được để trống");
+        }
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
+            throw new AccessDeniedException("Bạn cần đăng nhập để thực hiện thao tác này");
+        }
+        String currentUsername = authentication.getName();
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng hiện tại với username: " + currentUsername));
+
+        if (Boolean.FALSE.equals(currentUser.getIsActive())) {
+            throw new BusinessException("Tài khoản của bạn đã bị vô hiệu hóa");
+        }
+        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        if (!isAdmin && status != CourseStatus.PUBLISHED) {
+            throw new AccessDeniedException("Học viên và Giảng viên chỉ có quyền xem các khóa học ở trạng thái PUBLISHED");
+        }
+        List<Course> courses = courseRepository.findByStatus(status);
+        return courses.stream()
+                .map(CourseMapper::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ReviewsResponse> getReviewsByCourseId(Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học với ID: " + courseId));
+
+        return reviewRepository.findByCourse_CourseId(courseId).stream()
+                .map(ReviewMapper::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public ReviewsResponse createReview(Long courseId, ReviewCreateRequest request) {
+        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng hiện tại"));
+
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khóa học với ID: " + courseId));
+
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            throw new BusinessException("Chỉ có thể gửi đánh giá cho khóa học ở trạng thái PUBLISHED");
+        }
+
+        boolean isEnrolled = enrollmentRepository.existsByStudent_UserIdAndCourse_CourseId(currentUser.getUserId(), courseId);
+        if (!isEnrolled) {
+            throw new BusinessException("Bạn chưa đăng ký khóa học này nên không thể gửi đánh giá");
+        }
+
+        boolean hasReviewed = reviewRepository.existsByCourse_CourseIdAndStudent_UserId(courseId, currentUser.getUserId());
+        if (hasReviewed) {
+            throw new BusinessException("Bạn đã gửi đánh giá cho khóa học này rồi");
+        }
+
+        Review review = ReviewMapper.mapToEntity(request, course, currentUser);
+        Review savedReview = reviewRepository.save(review);
+
+        return ReviewMapper.mapToResponse(savedReview);
     }
 }

@@ -4,6 +4,8 @@ import com.example.coursems.dto.request.LessonStatusUpdateRequest;
 import com.example.coursems.dto.request.LessonUpdateRequest;
 import com.example.coursems.dto.response.ApiResponse;
 import com.example.coursems.dto.response.LessonDetailResponse;
+import com.example.coursems.dto.response.LessonPreviewResponse;
+import com.example.coursems.exception.ValidationException;
 import com.example.coursems.service.LessonService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +58,19 @@ public class LessonController {
         ApiResponse<Void> response = ApiResponse.success(
                 "Xóa bài học thành công lesson " + lessonId,
                 null);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{lessonId}/content_preview")
+    public ResponseEntity<ApiResponse<LessonPreviewResponse>> getLessonContentPreview(@PathVariable Long lessonId) {
+        if (lessonId == null || lessonId <= 0) {
+            throw new ValidationException("lessonId", "ID bài học phải là số dương");
+        }
+        LessonPreviewResponse previewResponse = lessonService.getLessonContentPreview(lessonId);
+        ApiResponse<LessonPreviewResponse> response = ApiResponse.success(
+                "Lấy nội dung xem trước bài học thành công",
+                previewResponse);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 }

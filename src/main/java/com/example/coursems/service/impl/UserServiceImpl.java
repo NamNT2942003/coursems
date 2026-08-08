@@ -237,6 +237,29 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public PageResponse<UserResponse> getAllUsersByStatus(Boolean isActive, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        Page<User> userPage = userRepository.findUsersWithStatus(isActive, pageable);
+
+        List<UserResponse> items = userPage.getContent().stream()
+                .map(UserMapper::toUserProfileResponse)
+                .toList();
+
+        Pagination pagination = Pagination.builder()
+                .currentPage(userPage.getNumber())
+                .pageSize(userPage.getSize())
+                .totalPages(userPage.getTotalPages())
+                .totalItems(userPage.getTotalElements())
+                .build();
+
+        return PageResponse.<UserResponse>builder()
+                .items(items)
+                .pagination(pagination)
+                .build();
+    }
+
+    @Override
     public UserResponse getUserById(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + userId));
